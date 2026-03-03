@@ -1,3 +1,4 @@
+
 // const express = require("express");
 // const mongoose = require("mongoose");
 // const cors = require('cors');
@@ -10,7 +11,9 @@
 // app.use(express.urlencoded({ extended: true }));
 // app.use(cors({
 //     origin: 'http://localhost:3000',
-//     credentials: true
+//     credentials: true,
+//     methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'],
+//     allowedHeaders: ['Content-Type', 'Authorization']
 // }));
 
 // // Connect to MongoDB
@@ -20,15 +23,19 @@
 // const signuproute = require('./signuproute');
 // const loginroute = require('./Loginroute');
 // const appointmentroute = require('./Appointmentroute');
-// const patientroute = require('./Patientroute'); // Old patient routes
-// const newPatientroute = require('./NewPatientroute'); // New patient routes
+
+// const admitpatientroute = require('./Admitpatientroute');
+// const patientroute = require('./Patientroute');
+// const laboratoryroute = require('./Laboratoryroute'); // <-- ADD THIS LINE
 
 // // ==================== USE ROUTES ====================
 // app.use('/api', signuproute);
 // app.use('/api', loginroute);
 // app.use('/api', appointmentroute);
-// app.use('/api', patientroute); // This handles /api/patients (old)
-// app.use('/api/v2/patients', newPatientroute); // CHANGED: Use /api/v2/patients for new routes
+
+// app.use('/api', admitpatientroute);
+// app.use('/api', patientroute);
+// app.use('/api', laboratoryroute); // <-- ADD THIS LINE
 
 // // Test route
 // app.get('/test', (req, res) => {
@@ -37,10 +44,31 @@
 //         message: '✅ Server is running',
 //         mongodb: mongoose.connection.readyState === 1 ? '✅ Connected' : '❌ Disconnected',
 //         routes: {
-//             oldPatients: 'http://localhost:8000/api/patients',
-//             newPatients: 'http://localhost:8000/api/v2/patients',
-//             register: 'http://localhost:8000/api/v2/patients/register',
-//             stats: 'http://localhost:8000/api/v2/patients/stats'
+//             // Laboratory routes
+//             laboratory: 'GET/POST http://localhost:8001/api/laboratory',
+//             laboratoryStats: 'GET http://localhost:8001/api/laboratory/stats',
+//             laboratorySearch: 'GET http://localhost:8001/api/laboratory/search?query=',
+//             laboratoryByTest: 'GET http://localhost:8001/api/laboratory/test/:testType',
+//             laboratoryById: 'GET http://localhost:8001/api/laboratory/:id',
+//             updateResults: 'PATCH http://localhost:8001/api/laboratory/:testId/results',
+//             generateReport: 'POST http://localhost:8001/api/laboratory/:testId/report',
+            
+//             // Appointment routes
+//             appointments: 'http://localhost:8001/api/appointments',
+//             appointmentFindAll: 'http://localhost:8001/api/appointmentfindall',
+            
+//             // Admission routes
+//             admitPatient: 'http://localhost:8001/api/admitpatient',
+//             availableBeds: 'http://localhost:8001/api/availablebeds',
+//             admissionStats: 'http://localhost:8001/api/admissionstats',
+            
+//             // Patient routes
+//             patients: 'http://localhost:8001/api/patients',
+//             patientStats: 'http://localhost:8001/api/patients/stats',
+//             patientSearch: 'http://localhost:8001/api/patients/search',
+            
+//             // Test
+//             test: 'http://localhost:8001/test'
 //         }
 //     });
 // });
@@ -64,40 +92,72 @@
 //     });
 // });
 
-// const PORT = 8000;
+// const PORT = 8001;
+
 // app.listen(PORT, () => {
 //     console.log(`\n🚀 Server running on http://localhost:${PORT}`);
 //     console.log(`🧪 Test: http://localhost:${PORT}/test\n`);
 // });
+
 const express = require("express");
 const mongoose = require("mongoose");
 const cors = require('cors');
+const http = require('http');
+const { Server } = require('socket.io');
 const connectDB = require('./db');
 
 const app = express();
+const server = http.createServer(app);
+const io = new Server(server, {
+    cors: {
+        origin: 'http://localhost:3000',
+        methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'],
+        credentials: true
+    }
+});
 
 // Middleware
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 app.use(cors({
     origin: 'http://localhost:3000',
-    credentials: true
+    credentials: true,
+    methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'],
+    allowedHeaders: ['Content-Type', 'Authorization']
 }));
 
 // Connect to MongoDB
 connectDB();
 
+// Socket.io connection
+io.on('connection', (socket) => {
+    console.log('✅ Client connected:', socket.id);
+    socket.on('disconnect', () => {
+        console.log('❌ Client disconnected:', socket.id);
+    });
+});
+
+// Make io accessible in routes
+app.use((req, res, next) => {
+    req.io = io;
+    next();
+});
+
 // ==================== IMPORT ROUTES ====================
 const signuproute = require('./signuproute');
 const loginroute = require('./Loginroute');
 const appointmentroute = require('./Appointmentroute');
-const newPatientroute = require('./NewPatientroute'); // New patient routes
+const admitpatientroute = require('./Admitpatientroute');
+const patientroute = require('./Patientroute');
+const laboratoryroute = require('./Laboratoryroute');
 
 // ==================== USE ROUTES ====================
 app.use('/api', signuproute);
 app.use('/api', loginroute);
 app.use('/api', appointmentroute);
-app.use('/api/patients', newPatientroute); // Use this for all patient routes
+app.use('/api', admitpatientroute);
+app.use('/api', patientroute);
+app.use('/api', laboratoryroute);
 
 // Test route
 app.get('/test', (req, res) => {
@@ -105,10 +165,24 @@ app.get('/test', (req, res) => {
         success: true,
         message: '✅ Server is running',
         mongodb: mongoose.connection.readyState === 1 ? '✅ Connected' : '❌ Disconnected',
+        socketio: '✅ WebSocket enabled',
         routes: {
-            patients: 'http://localhost:8000/api/patients',
-            register: 'http://localhost:8000/api/patients (POST)',
-            stats: 'http://localhost:8000/api/patients/stats'
+            laboratory: 'GET/POST http://localhost:8001/api/laboratory',
+            laboratoryStats: 'GET http://localhost:8001/api/laboratory/stats',
+            laboratorySearch: 'GET http://localhost:8001/api/laboratory/search?query=',
+            laboratoryByTest: 'GET http://localhost:8001/api/laboratory/test/:testType',
+            laboratoryById: 'GET http://localhost:8001/api/laboratory/:id',
+            updateResults: 'PATCH http://localhost:8001/api/laboratory/:testId/results',
+            generateReport: 'POST http://localhost:8001/api/laboratory/:testId/report',
+            appointments: 'http://localhost:8001/api/appointments',
+            appointmentFindAll: 'http://localhost:8001/api/appointmentfindall',
+            admitPatient: 'http://localhost:8001/api/admitpatient',
+            availableBeds: 'http://localhost:8001/api/availablebeds',
+            admissionStats: 'http://localhost:8001/api/admissionstats',
+            patients: 'http://localhost:8001/api/patients',
+            patientStats: 'http://localhost:8001/api/patients/stats',
+            patientSearch: 'http://localhost:8001/api/patients/search',
+            test: 'http://localhost:8001/test'
         }
     });
 });
@@ -132,8 +206,10 @@ app.use((err, req, res, next) => {
     });
 });
 
-const PORT = 8000;
-app.listen(PORT, () => {
+const PORT = 8001;
+
+server.listen(PORT, () => {
     console.log(`\n🚀 Server running on http://localhost:${PORT}`);
-    console.log(`🧪 Test: http://localhost:${PORT}/test\n`);
+    console.log(`🧪 Test: http://localhost:${PORT}/test`);
+    console.log(`📡 WebSocket enabled for real-time updates`);
 });

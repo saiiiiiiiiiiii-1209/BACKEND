@@ -1,20 +1,15 @@
 const mongoose = require('mongoose');
 
-const patientAdmissionSchema = new mongoose.Schema({
-    // Admission ID
+const patientSchema = new mongoose.Schema({
     id: {
         type: String,
         required: true,
         unique: true
     },
-    
-    // Patient Information
     patientName: {
         type: String,
-        required: true
-    },
-    patientId: {
-        type: String
+        required: true,
+        trim: true
     },
     age: {
         type: String,
@@ -25,70 +20,66 @@ const patientAdmissionSchema = new mongoose.Schema({
         enum: ['Male', 'Female', 'Other'],
         default: 'Male'
     },
-    address: {
-        type: String
+    dob: {
+        type: String,
+        required: true
+    },
+    email: {
+        type: String,
+        required: true,
+        trim: true,
+        lowercase: true
     },
     phone: {
         type: String,
         required: true
     },
-    
-    // Emergency Contact
-    nameOfKin: {
-        type: String
-    },
-    kinContact: {
-        type: String
-    },
-    
-    // Admission Details
-    bedNo: {
+    alternatePhone: {
         type: String,
-        required: true
+        default: ''
     },
-    fromDate: {
+    address: {
         type: String,
-        required: true
-    },
-    toDate: {
-        type: String
+        default: ''
     },
     symptoms: [{
         type: String
     }],
-    admittingDoctor: {
-        type: String
+    bloodGroup: {
+        type: String,
+        enum: ['A+', 'A-', 'B+', 'B-', 'O+', 'O-', 'AB+', 'AB-', ''],
+        default: ''
     },
-    
-    // System Fields
-    admissionDate: {
-        type: String
+    profession: {
+        type: String,
+        default: ''
     },
-    admissionTime: {
-        type: String
+    nameOfKin: {
+        type: String,
+        default: ''
+    },
+    kinContact: {
+        type: String,
+        default: ''
+    },
+    registeredDate: {
+        type: String,
+        required: true
+    },
+    registeredTime: {
+        type: String,
+        required: true
     },
     status: {
         type: String,
-        enum: ['Admitted', 'Discharged'],
-        default: 'Admitted'
-    },
-    
-    // Discharge Information
-    dischargeDate: {
-        type: String
-    },
-    dischargeNotes: {
-        type: String
-    },
-    dischargeType: {
-        type: String,
-        enum: ['Recovered', 'Referred', 'LAMA', 'Expired', '']
+        enum: ['Active', 'Inactive'],
+        default: 'Active'
     }
 }, {
     timestamps: true
 });
 
 // Create indexes for better search performance
-patientAdmissionSchema.index({ patientName: 'text', phone: 'text', bedNo: 'text' });
+patientSchema.index({ patientName: 'text', phone: 'text', email: 'text' });
 
-module.exports = mongoose.model('PatientAdmission', patientAdmissionSchema);
+module.exports = mongoose.model('Patient', patientSchema);
